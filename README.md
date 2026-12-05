@@ -2,6 +2,8 @@
 
 Self-contained replication workspace for training, exporting, and evaluating **PraSaiSTT** (**ปราศรัย Speech-To-Text**, `prasaistt.cact`), a full Thai Phoneme ASR model built on Whistle and trained on ~11,300 hours (~10.5M clips) of Thai speech.
 
+Model: [https://github.com/wannaphong/PraSaiSTT/releases/tag/model](https://github.com/wannaphong/PraSaiSTT/releases/tag/model)
+
 ## Directory Layout
 
 ```
