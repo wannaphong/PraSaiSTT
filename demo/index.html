@@ -199,7 +199,8 @@
         <pre><code>import { createWhistle } from 'cactus-needle/browser';
 
 const whistle = await createWhistle({
-  model: 'https://github.com/wannaphong/PraSaiSTT/releases/download/model/prasaistt.cact',
+  // Download prasaistt.cact from https://github.com/wannaphong/PraSaiSTT/releases/tag/model
+  model: './prasaistt.cact',
 });
 
 const result = await whistle.transcribe(audioSamples, {

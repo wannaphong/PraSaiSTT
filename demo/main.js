@@ -1,5 +1,5 @@
 // PraSaiSTT (ปราศรัย Speech-To-Text) Web Demo powered by cactus-needle (Whistle WASM)
-// Model: https://github.com/wannaphong/PraSaiSTT/releases/download/model/prasaistt.cact
+// Model: ./prasaistt.cact (same-origin; downloaded from https://github.com/wannaphong/PraSaiSTT/releases/tag/model)
 
 import {
   createWhistle,
@@ -11,8 +11,7 @@ import {
   startRecording,
 } from './recording.js';
 
-export const MODEL_URL =
-  'https://github.com/wannaphong/PraSaiSTT/releases/download/model/prasaistt.cact';
+export const MODEL_URL = new URL('./prasaistt.cact', import.meta.url).href;
 export const MODEL_SHA256 = '';
 
 export const SAMPLES = [
@@ -137,7 +136,7 @@ function formatErrorMessage(error) {
   }
   if (error instanceof NeedleError) {
     if (error.code === 'DOWNLOAD_FAILED')
-      return 'Could not download PraSaiSTT (prasaistt.cact). Check your connection or CORS settings and try again.';
+      return 'Could not load ./prasaistt.cact. Make sure prasaistt.cact is placed in the demo directory and served over HTTP/HTTPS.';
     if (error.code === 'INTEGRITY_ERROR')
       return 'Downloaded model failed SHA-256 integrity verification. Please try again.';
     if (error.code === 'UNSUPPORTED_ENVIRONMENT')
