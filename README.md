@@ -1,105 +1,168 @@
 # PraSaiSTT (ปราศรัย Speech-To-Text)
 
-Self-contained replication workspace for training, exporting, and evaluating **PraSaiSTT** (**ปราศรัย Speech-To-Text**, `prasaistt.cact`), a full Thai Phoneme ASR model built on Whistle and trained on ~11,300 hours (~10.5M clips) of Thai speech.
+**PraSaiSTT** (**ปราศรัย Speech-To-Text**) is a compact (~31.3 MB, W4A8 quantized) on-device Thai Phoneme Automatic Speech Recognition (ASR) model built on **Whistle** (`cactus-compute`) and trained on ~11,300 hours (~10.5M clips) of Thai speech.
 
-Model: [https://github.com/wannaphong/PraSaiSTT/releases/tag/model](https://github.com/wannaphong/PraSaiSTT/releases/tag/model)
+Instead of predicting Thai orthography directly, PraSaiSTT transcribes Thai speech into **space-separated Thai pronunciation syllables (คำอ่าน / Thai W2P phonemes)** — making it lightweight, fast on CPU/edge devices, and easy to pair with a downstream Phoneme-to-Word (P2W) decoder or lexicon.
 
-## Directory Layout
+- **Pretrained Model Release:** [https://github.com/wannaphong/PraSaiSTT/releases/tag/model](https://github.com/wannaphong/PraSaiSTT/releases/tag/model)
+- **Training & Replication Guide:** [training.md](training.md)
+- **License:** [Apache License 2.0](LICENSE)
 
-```
-train_full_thai_phoneme_asr/
-├── README.md
-├── requirements.txt
-├── .gitignore
-├── run_full_pipeline.sh              # End-to-end 6-step replication pipeline
-├── resources/
-│   ├── custom_dict.tsv               # High-priority Thai W2P overrides (10 entries)
-│   └── data.csv                      # wannaphong/thai_w2p dictionary (144,834 entries)
-├── scripts/
-│   ├── download_common_voice.sh      # Download & extract Mozilla Common Voice 27.0 Thai (+ text fixes)
-│   ├── download_gigaspeech2.sh       # Download speechcolab/gigaspeech2 (data/th/*)
-│   ├── extract_gigaspeech2.sh        # Resumable parallel extraction of 193 train shards + dev + test
-│   ├── convert_to_phoneme.py         # Hybrid W2P phoneme conversion + tokens.txt builder
-│   ├── train_2gpu.py                 # Multi-GPU (jax.pmap) Whistle LoRA QAT (W4A8) trainer
-│   ├── evaluate_phoneme.py           # Test set CER & Syllable/Phoneme ER evaluator
-│   └── evaluate_fleurs_phoneme.py    # Google FLEURS (th_th) CER & SER evaluator
-├── dataset/                          # Generated JSONL manifests, tokens.txt, audio symlinks
-└── output/                           # Trained adapter.safetensors and prasaistt.cact
-```
+---
 
-## Training Specification
+## Model Highlights
 
-- **Base model:** Whistle (`cactus-compute` default base checkpoint, 8 decoder layers)
-- **Quantization-aware training:** CQ W4 STE + A8 (`act_bits=8, kv_bits=8`, matching `.cact` export)
-- **LoRA config:** `rank=16`, `alpha=32`, 15 weight groups + 6,913 vocabulary rows (6,912 new Thai phoneme SentencePiece pieces + `th` language tag)
-- **Phoneme representation:** Space-separated Thai syllables (`--mode hybrid --syllable-sep space`, keeping phinthu `ฺ`) built from `resources/custom_dict.tsv` -> `resources/data.csv` -> `pythainlp` `w2p` fallback
-- **Dataset splits:**
-  - `train.jsonl`: **10,498,502** clips (`594,231` combined Thai + `9,904,271` GigaSpeech2 Thai)
-  - `validation.jsonl`: **19,168** clips (`11,063` combined Thai + `8,105` GigaSpeech2 Thai)
-  - `test.jsonl`: **19,887** clips (`11,064` combined Thai + `8,823` GigaSpeech2 Thai)
-- **Optimization:** 1 epoch (`328,078` steps on 2x RTX 4090), per-GPU batch size `16` (global batch size `32`), AdamW with warmup (`16,403` steps) + cosine decay (`lr=1e-3`), gradient clipping `1.0`, seed `0`, periodic adapter saves every `25,000` steps
+| Property | Value |
+| :--- | :--- |
+| Architecture | Whistle (8 decoder layers) + LoRA (merged into standalone `.cact`) |
+| Quantization | W4A8 (`act_bits=8, kv_bits=8`, QAT with CQ W4 STE) |
+| Model Size | ~31.3 MB (`prasaistt.cact`) |
+| Output | Space-separated Thai pronunciation syllables (คำอ่าน) |
+| Training Data | ~11,300 hours (~10.5M clips): Common Voice 27.0 Thai, GigaSpeech2 Thai, Google FLEURS (`th_th`), Thai Dialect Corpus, Thai Elderly Speech, Typhoon Isan Speech |
 
-## Prerequisites
+---
 
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Ensure external datasets are available (defaults live under `./data/` and `./checkpoints`; override via environment variables):
-   - **Common Voice 27.0 Thai** (used in `dataset_whistle_combined`):
-     Requires a Mozilla Data Collective API token (`MDC_API_KEY` from [mozilladatacollective.com](https://mozilladatacollective.com)) and `jq`:
-     ```bash
-     MDC_API_KEY="your_token" bash scripts/download_common_voice.sh
-     ```
-   - `SOURCE_COMBINED_DIR=./data/dataset_whistle_combined` (Common Voice 27.0 Thai + Thai Dialect + Thai Elderly + FLEURS + Isan)
-   - `GIGASPEECH2_DIR=./data/gigaspeech2_th`
-     - If not downloaded yet, run:
-       ```bash
-       bash scripts/download_gigaspeech2.sh "$GIGASPEECH2_DIR"
-       ```
-   - `CHECKPOINTS_DIR=./checkpoints` (optional local symlink for `whistle.safetensors`)
+## Installation
 
-## Quick Start (Full End-to-End Replication)
-
-Run inside `tmux` so training (~24–25h on 2x RTX 4090) persists across disconnects:
+Install `cactus-compute` to run inference with `prasaistt.cact`:
 
 ```bash
-cd train_full_thai_phoneme_asr
-tmux new -s prasaistt "bash run_full_pipeline.sh 2>&1 | tee pipeline.log"
+pip install cactus-compute>=4.0.1
 ```
 
-Monitor progress:
+If you also want to transcribe MP3 or non-16 kHz audio files (or run the evaluation scripts), install the audio utilities:
 
 ```bash
-tmux attach -t prasaistt
-tail -f pipeline.log
+pip install soundfile soxr numpy
 ```
 
-### Overriding Paths or Skipping Completed Steps
+---
 
-`run_full_pipeline.sh` supports environment variables for all paths, hyperparameters, and step toggles:
+## Download the Model
+
+Download `prasaistt.cact` from the [GitHub Release](https://github.com/wannaphong/PraSaiSTT/releases/tag/model):
 
 ```bash
-# Example: skip extraction & conversion if dataset/ is already prepared
-SKIP_EXTRACT=1 SKIP_CONVERT=1 bash run_full_pipeline.sh
-
-# Example: custom dataset paths and different random seed
-SOURCE_COMBINED_DIR=/path/to/dataset_whistle_combined \
-GIGASPEECH2_DIR=/path/to/gigaspeech2_th \
-SEED=42 \
-bash run_full_pipeline.sh
+curl -fL -o prasaistt.cact \
+  https://github.com/wannaphong/PraSaiSTT/releases/download/model/prasaistt.cact
 ```
 
-Available toggles: `SKIP_EXTRACT`, `SKIP_CONVERT`, `SKIP_TRAIN`, `SKIP_BUILD`, `SKIP_EVAL`, `SKIP_FLEURS` (set to `1` to skip).
+---
 
-## Reference Results (PraSaiSTT)
+## Quick Start
 
-Target metrics from the reference **PraSaiSTT** (**ปราศรัย Speech-To-Text**) run (`seed=0`, 1 epoch, 328,078 steps, final `val_loss=0.5166`, `.cact` size `31.30 MB`):
+### 1. Transcribe a 16 kHz Mono WAV File
+
+```python
+import cactus
+
+result = cactus.transcribe(
+    "sample.wav",
+    weights="prasaistt.cact",
+    language="th",
+)
+print(result["text"])
+# Example output: สะ หวัด ดี คฺรับ ทุก คน
+```
+
+### 2. Transcribe MP3 / Any Sample Rate Audio
+
+Whistle expects 16 kHz mono 16-bit PCM WAV audio. You can resample any audio format before calling `cactus.transcribe`:
+
+```python
+import tempfile
+import wave
+import cactus
+import numpy as np
+import soundfile
+import soxr
+
+
+def transcribe_audio(audio_path: str, weights: str = "prasaistt.cact") -> str:
+    data, sr = soundfile.read(audio_path, dtype="float32", always_2d=True)
+    mono = data.mean(axis=1)
+    if sr != 16000:
+        mono = soxr.resample(mono, sr, 16000, quality="HQ")
+    pcm16 = np.clip(mono * 32768.0, -32768, 32767).astype(np.int16)
+
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        with wave.open(tmp.name, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(pcm16.tobytes())
+        result = cactus.transcribe(tmp.name, weights=weights, language="th")
+        return result["text"].strip()
+
+
+print(transcribe_audio("sample.mp3"))
+```
+
+---
+
+## Output Format (Thai Phonemes / คำอ่าน)
+
+PraSaiSTT outputs space-separated Thai pronunciation syllables following the `wannaphong/thai_w2p` + PyThaiNLP `w2p` convention (preserving phinthu `ฺ` for consonant clusters such as `คฺรับ`, `กฺลับ`, `หฺยู่`):
+
+| Spoken Thai | PraSaiSTT Output (คำอ่าน) |
+| :--- | :--- |
+| สัญญา โทรศัพท์ | `สัน ยา โท ระ สับ` |
+| ตลาด นะ ครับ | `ตะ หฺลาด นะ คฺรับ` |
+| เทศบาล นคร เชียงใหม่ | `เทด สะ บาน นะ คอน เชียง ไหฺม่` |
+
+To convert PraSaiSTT's phoneme output back into standard Thai orthography, pair it with a Thai Pronunciation-to-Word (P2W) decoder (such as an N-gram lattice decoder or seq2seq P2W model).
+
+---
+
+## Evaluation Benchmarks
+
+Evaluated using `cactus.transcribe(..., language="th")` on both in-domain test splits and Google FLEURS (`th_th`):
 
 | Benchmark | Split | Clips | CER (%) | Syllable/Phoneme ER (%) |
 | :--- | :--- | ---: | ---: | ---: |
-| `test.jsonl` (limit 500/src) | Overall | 1,000 | 15.06 | 19.78 |
-| `test.jsonl` (limit 500/src) | CommonVoice | 500 | 6.06 | 9.49 |
-| `test.jsonl` (limit 500/src) | GigaSpeech2 | 500 | 23.89 | 30.21 |
+| `test.jsonl` (500/source) | Overall | 1,000 | 15.06 | 19.78 |
+| `test.jsonl` (500/source) | CommonVoice | 500 | 6.06 | 9.49 |
+| `test.jsonl` (500/source) | GigaSpeech2 | 500 | 23.89 | 30.21 |
 | Google FLEURS (`th_th`) | All | 1,021 | 10.88 | 15.10 |
 | Google FLEURS (`th_th`) | Pure-Thai | 880 | 9.19 | 13.20 |
+
+### Run Evaluation Yourself
+
+Evaluate on Google FLEURS (`th_th`) test set:
+
+```bash
+python3 scripts/evaluate_fleurs_phoneme.py \
+  --weights prasaistt.cact \
+  --out-json fleurs_eval_results.json
+```
+
+Evaluate on a local phoneme `test.jsonl`:
+
+```bash
+python3 scripts/evaluate_phoneme.py \
+  --weights prasaistt.cact \
+  --test-jsonl dataset/test.jsonl \
+  --limit-per-source 500 \
+  --out-json eval_results.json
+```
+
+---
+
+## Training & Replication
+
+To reproduce dataset preparation, phoneme conversion, 2×GPU LoRA QAT training, and `.cact` export from scratch, see **[training.md](training.md)**.
+
+---
+
+## Acknowledgements
+
+- [Cactus Compute / Whistle](https://github.com/cactus-compute/cactus) for the base quantized ASR architecture and runtime
+- [Mozilla Common Voice 27.0 (Thai)](https://mozilladatacollective.com) & [wannaphong/thai_commonvoice_dataset](https://github.com/wannaphong/thai_commonvoice_dataset)
+- [GigaSpeech2 (Thai)](https://huggingface.co/datasets/speechcolab/gigaspeech2)
+- [Google FLEURS (`th_th`)](https://huggingface.co/datasets/google/fleurs)
+- [Thai Dialect Corpus](https://huggingface.co/datasets/n-order/Thai-dialect-corpus), [Thai Elderly Speech](https://huggingface.co/datasets/huangjianbyte2024/thai_Elderly_Speech_dataset), and [Typhoon Isan Dataset](https://huggingface.co/datasets/typhoon-ai/thai-dialect-isan-dataset)
+- [wannaphong/thai_w2p](https://github.com/wannaphong/thai_w2p) & [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp)
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE). Note that individual training datasets are governed by their respective licenses.
