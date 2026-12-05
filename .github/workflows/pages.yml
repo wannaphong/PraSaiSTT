@@ -1,0 +1,61 @@
+name: Deploy PraSaiSTT Web Demo to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download prasaistt.cact from GitHub Release
+        run: |
+          curl -fL --retry 3 -o demo/prasaistt.cact \
+            "https://github.com/wannaphong/PraSaiSTT/releases/download/model/prasaistt.cact"
+          ls -lh demo/prasaistt.cact
+
+      - name: Prepare Pages artifact (serve under /demo/)
+        run: |
+          mkdir -p _site
+          cp -a demo _site/demo
+          cat > _site/index.html <<'EOF'
+          <!doctype html>
+          <html lang="th">
+            <head>
+              <meta charset="UTF-8" />
+              <meta http-equiv="refresh" content="0; url=./demo/" />
+              <title>PraSaiSTT Demo</title>
+            </head>
+            <body>
+              <p>Redirecting to <a href="./demo/">PraSaiSTT Demo</a>…</p>
+            </body>
+          </html>
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

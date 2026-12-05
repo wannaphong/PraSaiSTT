@@ -4,6 +4,7 @@
 
 Instead of predicting Thai orthography directly, PraSaiSTT transcribes Thai speech into **space-separated Thai pronunciation syllables (คำอ่าน / Thai W2P phonemes)** — making it lightweight, fast on CPU/edge devices, and easy to pair with a downstream Phoneme-to-Word (P2W) decoder or lexicon.
 
+- **Live Web Demo (In-Browser WASM):** [https://github.wannaphong.com/PraSaiSTT/demo/](https://github.wannaphong.com/PraSaiSTT/demo/)
 - **Pretrained Model Release:** [https://github.com/wannaphong/PraSaiSTT/releases/tag/model](https://github.com/wannaphong/PraSaiSTT/releases/tag/model)
 - **Training & Replication Guide:** [training.md](training.md)
 - **License:** [Apache License 2.0](LICENSE)

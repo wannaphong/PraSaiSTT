@@ -2,7 +2,7 @@ data/
 checkpoints/
 dataset/
 *.log
-*.cact
+# *.cact
 *.safetensors
 eval_results.json
 fleurs_eval_results.json
