@@ -1,0 +1,11 @@
+data/
+checkpoints/
+dataset/
+*.log
+*.cact
+*.safetensors
+eval_results.json
+fleurs_eval_results.json
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

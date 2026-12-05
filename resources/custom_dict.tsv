@@ -1,0 +1,12 @@
+# Custom Thai W2P overrides (tab-separated: word<TAB>hyphenated-phoneme)
+# Entries here take highest priority over data.csv and pythainlp w2p.
+ก็	ก้อ
+ก็ได้	ก้อ-ด้าย
+ดราม่า	ดรา-ม่า
+กว่า	กฺว่า
+เหมือน	เหฺมือน
+กลุ่ม	กฺลุ่ม
+กลับ	กฺลับ
+กลับมา	กฺลับ-มา
+พลัส	พฺลัด
+มัลเบอร์รี่	มัน-เบอ-รี่
